@@ -200,7 +200,7 @@ grounded:   .res 1
 @gravity:
     lda velocity_y
     cmp #$04
-    bcs @apply_velocity
+    beq @apply_velocity
     clc
     adc #$01
     sta velocity_y
