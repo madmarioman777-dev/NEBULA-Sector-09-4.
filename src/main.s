@@ -3,13 +3,13 @@
 BTN_RIGHT = $01
 BTN_LEFT  = $02
 BTN_A     = $80
-FLOOR_Y   = 192
+FLOOR_Y   = 184
 
 .segment "HEADER"
 .byte $4E, $45, $53, $1A
-.byte $01                 ; 16 KB PRG-ROM
-.byte $01                 ; 8 KB CHR-ROM
-.byte $00, $00            ; mapper 0, horizontal mirroring
+.byte $01
+.byte $01
+.byte $00, $00
 .res 8, $00
 
 .segment "ZEROPAGE"
@@ -18,9 +18,6 @@ player_x:   .res 1
 player_y:   .res 1
 velocity_y: .res 1
 grounded:   .res 1
-tmp:        .res 1
-
-.segment "BSS"
 
 .segment "CODE"
 .proc reset
@@ -35,7 +32,7 @@ tmp:        .res 1
     stx $2001
     stx $4010
 
-    ; Wait for the PPU to leave its reset period.
+    ; Wait for two vblanks before accessing the PPU.
     bit $2002
 @wait_vblank_1:
     bit $2002
@@ -60,7 +57,6 @@ tmp:        .res 1
     lda #$00
     sta $2005
     sta $2005
-    lda #$00
     sta $2000
     lda #$1E
     sta $2001
@@ -116,19 +112,19 @@ tmp:        .res 1
     lda #$00
     sta $2006
 
-    ; Clear 30 rows of 32 background tiles.
+    ; Clear the 24 rows above the floor.
     lda #$00
-    ldy #$1E
-@clear_row:
+    ldy #$18
+@clear_upper_row:
     ldx #$00
-@clear_tile:
+@clear_upper_tile:
     sta $2007
     inx
-    bne @clear_tile
+    bne @clear_upper_tile
     dey
-    bne @clear_row
+    bne @clear_upper_row
 
-    ; Draw a 32-tile floor on row 24.
+    ; Draw the floor at tile row 24 (pixel y = 192).
     ldx #$00
     lda #$01
 @floor:
@@ -137,7 +133,19 @@ tmp:        .res 1
     cpx #$20
     bne @floor
 
-    ; Clear the 64 attribute bytes.
+    ; Clear the five rows below the floor.
+    lda #$00
+    ldy #$05
+@clear_lower_row:
+    ldx #$00
+@clear_lower_tile:
+    sta $2007
+    inx
+    bne @clear_lower_tile
+    dey
+    bne @clear_lower_row
+
+    ; Clear all 64 attribute bytes.
     lda #$00
     ldx #$40
 @attributes:
@@ -257,17 +265,13 @@ palette_data:
 .word $0000
 
 .segment "CHR"
-; Tile 0: empty background.
 .res 16, $00
-; Tile 1: solid floor tile.
 .repeat 8
     .byte $FF
 .endrepeat
 .repeat 8
     .byte $00
 .endrepeat
-; Tile 2: simple explorer sprite, two bitplanes.
 .byte $3C, $7E, $7E, $5A, $7E, $24, $24, $66
 .byte $00, $00, $18, $18, $18, $00, $00, $00
-; Remaining pattern table tiles are blank for this prototype.
-.res 8192 - 16 - 16 - 16, $00
+.res 8144, $00
